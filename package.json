@@ -1,6 +1,6 @@
 {
   "name": "dsh-comfy-workbench",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "type": "module",
   "keywords": ["dsh", "dsh-plugin", "comfyui", "image-generation", "stable-diffusion", "lora"],
   "homepage": "https://github.com/slvaickill-rgb/dsh-comfy-workbench#readme",
