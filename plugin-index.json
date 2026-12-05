@@ -43,6 +43,18 @@
       },
       "versions": [
         {
+          "version": "1.10.0",
+          "publishTimestamp": 1796466104,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/slvaickill-rgb/dsh-comfy-workbench",
+            "commit": "b38c0530ac26f77f28bac7b31a57d51765b54cce"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.1 <0.2.3-0"
+          }
+        },
+        {
           "version": "1.9.0",
           "publishTimestamp": 1795792111,
           "source": {
