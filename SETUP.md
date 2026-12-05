@@ -85,7 +85,7 @@ commit 是 40 位小写 hex、`engines.dsh` 与 package.json 一致、**最新�
 启动参数建议（插件会把 input/output 读出来）：
 
 ```text
-python main.py --port 8188 --input-directory "C:\Comfyui input" --output-directory "C:\DSH生图"
+python main.py --port 8188 --input-directory "D:\Comfyui input" --output-directory "D:\DSH生图"
 ```
 
 ## 3. 放模型（缺的下这里）
@@ -142,10 +142,10 @@ comfyui:
 
 | 键 | 填什么 | 例子 |
 |---|---|---|
-| `comfyRoot` | ComfyUI 程序根目录（含 `main.py` 和 `extra_model_paths.yaml`） | `C:/Comfyui Driver/ComfyUI/ComfyUI` |
+| `comfyRoot` | ComfyUI 程序根目录（含 `main.py` 和 `extra_model_paths.yaml`） | `D:/Comfyui Driver/ComfyUI/ComfyUI` |
 | `output` | 出图落盘目录；插件会自动按 `moss/<年-月>` 分桶 | `C:/DSH生图` |
 | `comfyUrl` | ComfyUI 地址，默认 `http://127.0.0.1:8188` | 留 `null` 即可 |
-| `characterKbRoot` | 角色外貌知识库目录（可空，空则跳过锚定） | `C:/RP专用目录/萌娘百科知识库` |
+| `characterKbRoot` | 角色外貌知识库目录（可空，空则跳过锚定） | `D:/DSH/书房/萌娘百科知识库` |
 | `catalogRoot` | 画风图库解压目录（可空） | `C:/Moss本地画风库` |
 | `workflow` | 默认工作流 id，`null` = 用 `anima__Anima Aesthetic v1.1` 兜底 | `moss__moss-4step` |
 | `width` / `height` / `steps` | 默认尺寸与步数 | `1024 / 1024 / 4` |
@@ -157,7 +157,7 @@ comfyui:
 
 ```json
 {
-  "comfyRoot": "C:/Comfyui Driver/ComfyUI/ComfyUI",
+  "comfyRoot": "D:/Comfyui Driver/ComfyUI/ComfyUI",
   "comfyUrl": null,
   "output": "C:/DSH生图",
   "workspaceId": null,

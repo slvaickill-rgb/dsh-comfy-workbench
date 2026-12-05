@@ -1,5 +1,22 @@
 # ComfyUI 工作台（dsh-comfy-workbench）
 
+## 「已下载」只加载一部分（2026-11-28）
+
+- **现场**：主人截图，「模型库 · Civitai」的本机视图里只有两三张卡有封面和中文名，其余全是 `loras · LoRA` 灰块。他自己是 26 个 LoRA + 底模 + VAE，看着像「只加载了一部分」。
+- **四处根因**（叠加，少修一条还是灰）：
+  1. **按文件名对 Civitai 基本无效**。`lookupLocalModel` 走 `/api/v1/models?query=<去扩展名的文件名>`，而 Civitai **只搜模型标题 / 简介，不搜文件名**；本地改过名的（中文名、合并版、int8 重转、从底模切出来的 VAE）必然查不到。实测 `PenisLoraMossNoTriggerwords.safetensors` 名字查 0 条，整文件 SHA256 一次命中 `modelId 3010462`。
+  2. **空壳缓存锁 7 天**。`localCatalog` 把「没查到」也当正式条目存，`at` 一写 7 天不重试——查错一次就永久灰。
+  3. **轮数写死**。页面 `for (round < 6)` × `lookup: 8` = 最多 48 个，且 `remaining` 只数 `entry === null`（空壳不算），模型多的机器永远补不齐。
+  4. **类别漏了一半**：只列了 7 类，`diffusion_models` / `unet` / `text_encoders` / `clip` / `style_models` 全不在——MOSS 底模、Qwen 文本编码器根本不进「已下载」。
+- **修法**：
+  - 新增 `lib/localHash.js`：整文件 SHA256（4 MB 流式），按「文件名 + 字节数 + mtime」记账到 `<profile>/.dsh-comfy/local-hashes.json`，文件没动过一直复用。
+  - `hubLocalFiles` 先按哈希打 `/api/v1/model-versions/by-hash/<sha256>`；`fetchJson` 新增 `allowStatus`，404 当「Civitai 未收录」而不是错误。查不到再退回文件名搜索。
+  - `localCatalog` 新增 `miss` 标记与 `entryFresh()`：空壳只认 30 分钟、命中认 7 天；`mergeCatalog` 5 分钟内重复写不刷 `at`（否则空壳会被每次请求重查）。
+  - 类别补到 12 个并按文件名去重（`clip` / `text_encoders` 会撞同一个文件）。
+  - 页面轮数 6 → 40，按 `total - remaining` 显示「已解析 n / N」；`stalled`（网络断）当轮停手；`modelFiles` 进依赖，下载完 / 点「刷新目录」自动补齐。
+  - 真查不到的（本机 int8 重转、私有模型）占位写「Civitai 未收录」，头标签写「N 个文件 · M 个 Civitai 未收录」，别让人以为是没加载。
+- **实测**：`C:\Comfyui model` 共 39 个模型文件（26 LoRA / 1 底模 / 4 扩散 / 1 unet / 3 VAE / 2 文本编码器 / 2 放大）。修前对得上 8 个，修后 26 个（13 个真未收录）。首次开面板哈希约 5.8 GB，之后走缓存。
+- **桩测**：新增 `tools/selftest-localmodels.mjs`（哈希一致 / 缓存失效 / TTL / 重复不重写，7 项）；`selftest-client` 35 项、`selftest-hub` 29 项照旧全过。
 ## 前端重构（样式 v1.7，2026-11-27）
 
 按 `DSH-ComfyUI工作台-Web前端重构方案书.md`（v0.1）实施，**只改呈现层**：38 个 Typert 方法、37 条 HTTP 路由分支、35 个配置键、`isLoopback()`、后端其余 27 个 lib 文件全部没动。
@@ -646,7 +663,7 @@ comfyui-moss 的硬规矩搬进了插件：MOSS 没有角色库，提示词里�
 底模会按「成熟少妇」自由发挥。现在出图前自动做锚定——只对 `comfyui-moss` 的工作流生效，
 anima 那条有自己的角色 tag 库，不插第二套。
 
-- **库**：`C:\RP专用目录\萌娘百科知识库\*.md`；配置 `characterKbRoot` 可改，环境变量 `DSH_COMFY_CHAR_KB` 优先。
+- **库**：`D:\DSH\书房\萌娘百科知识库\*.md`；配置 `characterKbRoot` 可改，环境变量 `DSH_COMFY_CHAR_KB` 优先。
   只读 `## 角色生成串` 里那一段，跳过 `README` / `_模板` / `画风库`；不联网、不写库（回存使用记录仍是 `moegirl.mjs` 的事）。
 - **命中写法**：中文名、日文名、假名、英文罗马音、文件名，任一出现就算；单字名（如「光」）不自动锚定，太容易误伤。
 - **插入位置**：开头是画风句（带「风格/画风/厚涂/水彩/写实/动漫…」且以句号收尾）就插在它后面，否则插在最前；原文一个字不删。
