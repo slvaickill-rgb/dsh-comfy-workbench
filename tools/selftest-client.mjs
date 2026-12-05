@@ -425,6 +425,20 @@ check('v1.7：主题跟随只走宿主变量，不自己切深色', () => {
   assert(css.includes('var(--dsw-alias-label-primary,var(--cw-fallback-text))'), '字 token 没接兜底')
 })
 
+check('放大卡：导入图片走 /v1/import，导入后只放大这一张', () => {
+  assert(source.includes("fetch('/dsh-comfy/v1/import?name='"), '页面没有二进制上传到 /v1/import')
+  assert(source.includes("importing ? '导入中…' : '导入图片'"), '放大卡没有「导入图片」按钮')
+  assert(source.includes("className: 'cw-import-thumb'"), '导入后没有缩略图')
+  assert(source.includes('已选导入的「'), '提示没按导入图分支')
+  assert(source.includes("items.push({ source: 'input', rel: upscaleImport.name })"), '放大没把导入图作为 input 源')
+  const indexSource = fs.readFileSync(path.join(ROOT, 'lib', 'index.js'), 'utf8')
+  assert(indexSource.includes("route === 'v1/import'"), 'index.js 没有 v1/import 路由')
+  assert(indexSource.includes('readBinary(req, 64 * 1024 * 1024)'), '上传体上限没设')
+  const apiSource = fs.readFileSync(path.join(ROOT, 'lib', 'api.js'), 'utf8')
+  assert(apiSource.includes('const importImage = async'), 'api.js 没有 importImage')
+  assert(apiSource.includes("item.source === 'input' ? listed.inputReal"), 'api.upscale 不认 input 源')
+})
+
 console.log('')
 if (failures > 0) {
   console.log('有 ' + failures + ' 项没通过')

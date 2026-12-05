@@ -1,5 +1,16 @@
 # ComfyUI 工作台（dsh-comfy-workbench）
 
+## 放大卡导入图片（2026-12-05）
+
+- **需求**：放大模块不靠出图也能用——直接选一张本机图，显示缩略图，点「放大」就放它。
+- **上传**：`<input type=file>` → 二进制 `POST /dsh-comfy/v1/import?name=<原名>`，**不走** `/v1/call`：JSON 体只收 4MB，base64 还要再胀 1/3。新增 `readBinary(req, 64MB)` 单独限流，超限仍是 `body-too-large`（413）。
+- **校验**：扩展名必须在 `IMAGE_EXTENSIONS` 里，且首 16 字节要过图片魔数（png/jpg/gif/webp/bmp/avif）；不合规报 `image-invalid`（422）。换个后缀的非图文件写不进 ComfyUI input。
+- **落盘**：`<ComfyUI input>/dsh_import_<时间戳>_<原名>.png`；`importImage` 顺手清 7 天没动过的 `dsh_import_*`。放大产物名（`upscale/<年月>/…`）会剥掉这层前缀，仍用原名。
+- **放大链路**：`upscale({ items: [{ source: 'input', rel: <落盘名> }] })`。`api.upscale` 的 `source` 现在认 `output | catalog | input`，`input` 从 `listed.inputReal` 取图，后面照旧复制成 `dsh_upscale_*` 再进 LoadImage。
+- **页面**：卡片头多了「导入图片」，下面出现缩略图（本地 `objectURL`，不额外开后端读图路由）+ 原名 + 字节数 + 「移除」。**有导入图时只放大这张**，输出框成品和输入框画风图这次不参与（提示里写明）。移除 / 卸载时 `revokeObjectURL`。
+- **测试**：`selftest-client` 加一条静态断言（上传地址 / 按钮 / 缩略图 / input 源 / 路由 / 上限）；新增 `tools/selftest-import.mjs`（真写一张 1×1 PNG 进 input，验前缀与字节、两种拒绝，跑完删除）。
+- **生效**：宿主半（`lib/api.js`、`lib/index.js`）改了要**重启 DSH**；页面半刷新即可。
+
 ## 「已下载」只加载一部分（2026-11-28）
 
 - **现场**：主人截图，「模型库 · Civitai」的本机视图里只有两三张卡有封面和中文名，其余全是 `loras · LoRA` 灰块。他自己是 26 个 LoRA + 底模 + VAE，看着像「只加载了一部分」。
@@ -122,7 +133,7 @@ DSH（DeepSeek Harness）的 ComfyUI 工作台插件。侧栏多一个图标，�
 | 逐步预览 | 宿主半自建 WebSocket 连 8188，按任务开 `latent2rgb`，每步一帧缩略图、当前步高亮、点开灯箱；**只在内存，不写盘** |
 | 输出框 | 只读运行日志（提交/节点/步数/中断/错误），带暂停跟随与复制日志 |
 | 输出操作 | 停止生图（`/api/jobs/<id>/cancel`，退 `/interrupt`+`/queue`）、保存图像（浏览器下载 / 存到工作区白名单）、复制图像（转 PNG 进剪贴板，失败退复制地址） |
-| 放大输出 | 独立卡片：一键把输入框画风图 + 输出框成品图送进 ESRGAN 超分，成品落 `upscale/<年-月>/`，不覆盖原图 |
+| 放大输出 | 独立卡片：一键把输入框画风图 + 输出框成品图送进 ESRGAN 超分，成品落 `upscale/<年-月>/`，不覆盖原图；也可以「导入图片」单独放大一张 |
 | 大模型改写 | 两阶段：先判当前工作流该不该写反向提示词（cfg=1 直接判否），再按 moss / anima / wai 口径改写正向并覆盖原文；支持取消与撤销 |
 | 深度求索中 | 改写 busy 时按钮换成 `C:/DSH/深度求索中.gif`（宿主半同源只读路由，不搬文件）；读不到自动退三点动画 |
 
@@ -243,7 +254,8 @@ node tools/doctor.mjs --json   # 给 agent 解析的 JSON
 | POST | `/dsh-comfy/v1/rewrite/cancel` | `{token}` → `{cancelled,phase}` |
 | POST | `/dsh-comfy/v1/workspace/submit` | `{text,mode:"file"\|"llm"}` |
 | POST | `/dsh-comfy/v1/generate` | `{prompt,negative,checkpoint,width,height,steps,folder,preview}` → `{promptId,folder,clientId,previewMethod,previewConnected}` |
-| POST | `/dsh-comfy/v1/upscale` | `{items:[{source:"output"\|"catalog",rel}],model?,scale?}` → `{promptId,model,scale,sources,folder}`，成品走 `/v1/job` 轮询 |
+| POST | `/dsh-comfy/v1/upscale` | `{items:[{source:"output"\|"catalog"\|"input",rel}],model?,scale?}` → `{promptId,model,scale,sources,folder}`，成品走 `/v1/job` 轮询 |
+| POST | `/dsh-comfy/v1/import?name=<原名>` | 请求体 = 图片二进制（≤64MB）。落进 ComfyUI `input`，回 `{name,filename,bytes,at}`；`name` 就是 `upscale` 的 `input` 源 `rel` |
 | GET | `/dsh-comfy/v1/preview` | `?promptId=&since=&limit=` 逐步预览快照（元数据 + 步列表 + 事件） |
 | GET | `/dsh-comfy/preview/<步>` | 某一帧的原始字节，`image/jpeg` 或 `image/png` |
 | POST | `/dsh-comfy/v1/stop` | `{promptId}` → `{outcome,step,method}` |
